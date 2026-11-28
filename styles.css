@@ -1,0 +1,67 @@
+/* Midway Now prototype — plain CSS, mobile-first (crew work from phones). */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #10131a; color: #f2f3f5; }
+main { max-width: 880px; margin: 0 auto; padding: 16px; }
+h1 { margin: 0 0 4px; font-size: 1.6rem; }
+h2 { margin: 22px 0 10px; font-size: 1.15rem; }
+
+.topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+  padding: 12px 16px; background: #171b26; border-bottom: 2px solid #e8a33d; position: sticky; top: 0; z-index: 5; }
+.brand-name { font-weight: 800; font-size: 1.25rem; color: #e8a33d; letter-spacing: .5px; }
+.brand-sub { font-size: .85rem; color: #b9bfcc; }
+.top-actions { display: flex; gap: 10px; }
+.lang-toggle button, .view-toggle button { background: #232839; color: #cfd4e0; border: 1px solid #3a405a;
+  padding: 8px 12px; cursor: pointer; font-size: .9rem; }
+.lang-toggle button:first-child, .view-toggle button:first-child { border-radius: 8px 0 0 8px; }
+.lang-toggle button:last-child, .view-toggle button:last-child { border-radius: 0 8px 8px 0; }
+.lang-toggle button.active, .view-toggle button.active { background: #e8a33d; color: #14161d; font-weight: 700; }
+
+.card { background: #1a1f2e; border: 1px solid #2b3147; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+.tagline { color: #e8a33d; margin: 2px 0 8px; }
+.event-dates, .updated { color: #b9bfcc; margin: 4px 0; font-size: .95rem; }
+.refresh-note { font-size: .8rem; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.grid .card { margin-bottom: 0; }
+.grid h2 { margin-top: 0; }
+
+.ride-list { display: grid; gap: 12px; }
+.ride-card { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: #1a1f2e; border: 1px solid #2b3147; border-left: 8px solid #666; border-radius: 12px; padding: 14px 16px; }
+.ride-card.status-open { border-left-color: #2fbf71; }
+.ride-card.status-down { border-left-color: #e5484d; }
+.ride-card.status-closed { border-left-color: #6b7280; }
+.ride-name { font-weight: 700; font-size: 1.1rem; }
+.ride-height { color: #b9bfcc; font-size: .9rem; }
+.status-pill { font-weight: 800; padding: 6px 14px; border-radius: 999px; white-space: nowrap; }
+.status-pill.open { background: #14532d; color: #4ade80; }
+.status-pill.down { background: #5f1d1d; color: #f87171; }
+.status-pill.closed { background: #374151; color: #d1d5db; }
+.pending-chip { display: inline-block; margin-top: 6px; background: #5b4a12; color: #fbbf24;
+  font-size: .78rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+
+.plain-list { list-style: none; margin: 0; padding: 0; }
+.plain-list li { padding: 7px 0; border-bottom: 1px solid #262c40; }
+.plain-list li:last-child { border-bottom: none; }
+.empty-note { color: #b9bfcc; font-style: italic; }
+.log li { font-size: .85rem; color: #b9bfcc; }
+
+.crew-head h2 { margin-top: 0; }
+.prototype-note { color: #fbbf24; font-size: .9rem; }
+.conn-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 10px; }
+.conn-badge { font-weight: 800; padding: 5px 12px; border-radius: 999px; }
+.conn-badge.online { background: #14532d; color: #4ade80; }
+.conn-badge.offline { background: #5f1d1d; color: #f87171; }
+.pending-badge { background: #e8a33d; color: #14161d; font-weight: 800; border-radius: 999px; padding: 2px 10px; }
+.switch { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+.switch input { width: 20px; height: 20px; }
+
+.crew-buttons { display: flex; gap: 8px; }
+.crew-buttons button { border: 2px solid #3a405a; background: #232839; color: #f2f3f5; font-weight: 700;
+  padding: 12px 14px; border-radius: 10px; cursor: pointer; font-size: .95rem; min-width: 84px; }
+.crew-buttons button.sel-open { border-color: #2fbf71; background: #14532d; }
+.crew-buttons button.sel-down { border-color: #e5484d; background: #5f1d1d; }
+.crew-buttons button.sel-closed { border-color: #9ca3af; background: #374151; }
+.crew-buttons button:active { transform: scale(.97); }
+
+footer { text-align: center; color: #8a91a5; font-size: .85rem; padding: 18px; }

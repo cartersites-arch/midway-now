@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midway Now — Paul Maurer Shows</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-name">Midway Now</div>
+    <div class="brand-sub" id="companyName"></div>
+  </div>
+  <div class="top-actions">
+    <div class="lang-toggle" role="group" aria-label="Language">
+      <button id="langEn" type="button">EN</button>
+      <button id="langEs" type="button">ES</button>
+    </div>
+    <div class="view-toggle" role="group" aria-label="View">
+      <button id="viewGuest" type="button" data-i18n="guestView"></button>
+      <button id="viewCrew" type="button" data-i18n="crewView"></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ============ GUEST BOARD ============ -->
+  <section id="guestView">
+    <div class="event-header card">
+      <h1 id="eventName"></h1>
+      <p class="tagline" id="eventTagline"></p>
+      <p class="event-dates"><span data-i18n="openDates"></span>: <span id="eventDates"></span></p>
+      <p class="updated"><span data-i18n="lastUpdated"></span>: <strong id="lastUpdated">—</strong>
+        <span class="refresh-note" data-i18n="autoRefresh"></span></p>
+    </div>
+
+    <h2 data-i18n="rideStatus"></h2>
+    <div id="rideList" class="ride-list"></div>
+
+    <div class="grid">
+      <div class="card">
+        <h2 data-i18n="showTimes"></h2>
+        <ul id="showList" class="plain-list"></ul>
+      </div>
+      <div class="card">
+        <h2 data-i18n="foodStands"></h2>
+        <div id="foodList"></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="grounds"></h2>
+        <ul id="groundsList" class="plain-list"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CREW VIEW ============ -->
+  <section id="crewView" hidden>
+    <div class="card crew-head">
+      <h2 data-i18n="crewTitle"></h2>
+      <p class="prototype-note" data-i18n="prototypeNote"></p>
+      <div class="conn-row">
+        <span class="conn-badge" id="connBadge"></span>
+        <label class="switch">
+          <input type="checkbox" id="simOffline">
+          <span data-i18n="simulateOffline"></span>
+        </label>
+        <span class="pending-wrap"><span data-i18n="pending"></span>:
+          <span class="pending-badge" id="pendingBadge">0</span></span>
+      </div>
+    </div>
+
+    <div id="crewRideList" class="ride-list"></div>
+
+    <div class="card">
+      <h2 data-i18n="syncLog"></h2>
+      <ul id="syncLog" class="plain-list log"></ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Midway Now — <span data-i18n="footerNote"></span></p>
+</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
