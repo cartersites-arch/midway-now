@@ -10,6 +10,10 @@ window.MIDWAY_DATA = {
     opens: "Nov 19, 2026",
     closes: "Dec 27, 2026"
   },
+  // Crew roster for the name picker in the crew view (no sign-in in the
+  // prototype — the picker just stamps each status change with a name in
+  // the sync log). Edit names here.
+  crew: ["Jerry", "Daniel", "Ariana"],
   // status: "open" | "down" | "closed"  (crew can change these in the crew view)
   rides: [
     { id: "carousel", name: "Carousel", heightRequirement: null, status: "open" }

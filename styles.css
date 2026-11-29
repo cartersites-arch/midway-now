@@ -59,6 +59,13 @@ h2 { margin: 22px 0 10px; font-size: 1.15rem; }
 .switch { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
 .switch input { width: 20px; height: 20px; }
 
+.crew-picker-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+.crew-picker { display: flex; gap: 8px; flex-wrap: wrap; }
+.crew-picker button { background: #232839; color: #cfd4e0; border: 1px solid #3a405a; border-radius: 8px;
+  padding: 8px 14px; cursor: pointer; font-size: .95rem; font-weight: 700; }
+.crew-picker button.active { background: #e8a33d; color: #14161d; border-color: #e8a33d; }
+.picker-hint { color: #f87171; font-weight: 700; font-size: .9rem; }
+
 .crew-buttons { display: flex; gap: 8px; }
 .crew-buttons button { border: 2px solid #3a405a; background: #232839; color: #f2f3f5; font-weight: 700;
   padding: 12px 14px; border-radius: 10px; cursor: pointer; font-size: .95rem; min-width: 84px; }

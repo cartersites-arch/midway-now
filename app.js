@@ -1,9 +1,10 @@
 // Midway Now — prototype app logic (no dependencies, no build step).
 // State lives in localStorage so the demo survives reloads:
 //   midway.lang      "en" | "es"
+//   midway.crewName  picked crew name (stamps status changes in the log)
 //   midway.statuses  { rideId: "open" | "down" | "closed" }  (last SYNCED state)
 //   midway.updatedAt ISO time of the last applied (synced) status change
-//   midway.queue     [ { rideId, status, at } ]  changes made while offline
+//   midway.queue     [ { rideId, status, at, by } ]  changes made while offline
 //   midway.log       [ string ]  recent sync log lines (newest first, max 20)
 // A real backend would replace the queue flush + statuses with API calls.
 (function () {
@@ -21,6 +22,7 @@
       restrooms: "Restrooms", firstAid: "First aid", lostFound: "Lost & found",
       crewTitle: "Crew — Ride Status Control",
       prototypeNote: "Prototype: no sign-in yet. Anyone with this page can change status — do not share the crew view publicly.",
+      workingAs: "Working as", pickName: "Pick your name first",
       simulateOffline: "Simulate offline", pending: "Pending updates",
       online: "ONLINE", offline: "OFFLINE",
       syncLog: "Sync Log", noLog: "No sync activity yet.",
@@ -36,6 +38,7 @@
       restrooms: "Baños", firstAid: "Primeros auxilios", lostFound: "Objetos perdidos",
       crewTitle: "Equipo — Control de estado de atracciones",
       prototypeNote: "Prototipo: aún sin inicio de sesión. Cualquiera con esta página puede cambiar el estado — no comparta la vista del equipo públicamente.",
+      workingAs: "Trabajando como", pickName: "Primero elige tu nombre",
       simulateOffline: "Simular sin conexión", pending: "Actualizaciones pendientes",
       online: "EN LÍNEA", offline: "SIN CONEXIÓN",
       syncLog: "Registro de sincronización", noLog: "Aún no hay actividad de sincronización.",
@@ -62,6 +65,8 @@
   var log = load("midway.log", []);
   var view = "guest";
   var simOffline = false;
+  var crewName = load("midway.crewName", null);
+  var nameHint = false;
 
   function t(key) { return STRINGS[lang][key] || key; }
   function statusLabel(s) { return t("status" + s.charAt(0).toUpperCase() + s.slice(1)); }
@@ -86,17 +91,23 @@
   }
 
   function setStatus(rideId, status) {
+    if (!crewName) { // name picker first, so the log can say who did it
+      nameHint = true;
+      render();
+      return;
+    }
+    nameHint = false;
     var at = new Date().toISOString();
     if (isOnline()) {
       applyStatus(rideId, status, at);
-      addLog(rideName(rideId) + " → " + statusLabel(status) + " (synced)");
+      addLog(rideName(rideId) + " → " + statusLabel(status) + " — " + crewName + " (synced)");
     } else {
       // Offline: queue only. The guest board keeps showing the last synced
       // state until the queue flushes on reconnect — like a real fairgrounds
       // dead zone where the office board can't see the change yet.
-      queue.push({ rideId: rideId, status: status, at: at });
+      queue.push({ rideId: rideId, status: status, at: at, by: crewName });
       save("midway.queue", queue);
-      addLog(rideName(rideId) + " → " + statusLabel(status) + " (queued offline)");
+      addLog(rideName(rideId) + " → " + statusLabel(status) + " — " + crewName + " (queued offline)");
     }
     render();
   }
@@ -104,8 +115,12 @@
   function flushQueue() {
     if (!isOnline() || queue.length === 0) return;
     var n = queue.length;
-    queue.forEach(function (item) { applyStatus(item.rideId, item.status, item.at); });
+    var items = queue.slice();
     queue = [];
+    items.forEach(function (item) {
+      applyStatus(item.rideId, item.status, item.at);
+      addLog(rideName(item.rideId) + " → " + statusLabel(item.status) + " — " + (item.by || "?") + " (synced)");
+    });
     save("midway.queue", queue);
     addLog("Back online — synced " + n + " queued update" + (n === 1 ? "" : "s") + ".");
     render();
@@ -169,6 +184,21 @@
   }
 
   function renderCrew() {
+    el("crewPicker").innerHTML = (D.crew || []).map(function (name) {
+      return '<button type="button" data-crew="' + name + '"' +
+        (crewName === name ? ' class="active"' : "") + ">" + name + "</button>";
+    }).join("");
+    el("crewPicker").querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        crewName = b.getAttribute("data-crew");
+        nameHint = false;
+        save("midway.crewName", crewName);
+        render();
+      });
+    });
+    var hint = el("pickerHint");
+    hint.hidden = !nameHint;
+    if (nameHint) hint.textContent = t("pickName");
     var online = isOnline();
     var badge = el("connBadge");
     badge.textContent = online ? t("online") : t("offline");
