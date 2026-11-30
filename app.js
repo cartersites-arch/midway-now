@@ -1,12 +1,20 @@
-// Midway Now — prototype app logic (no dependencies, no build step).
-// State lives in localStorage so the demo survives reloads:
-//   midway.lang      "en" | "es"
-//   midway.crewName  picked crew name (stamps status changes in the log)
-//   midway.statuses  { rideId: "open" | "down" | "closed" }  (last SYNCED state)
-//   midway.updatedAt ISO time of the last applied (synced) status change
+// Midway Now — prototype app logic (no build step).
+// State:
+//   midway.lang      "en" | "es"                          (per phone)
+//   midway.crewName  picked crew name                     (per phone)
+//   midway.statuses  { rideId: "open" | "down" | "closed" }  (cache of shared state)
+//   midway.updatedAt ISO time of the last applied status change
 //   midway.queue     [ { rideId, status, at, by } ]  changes made while offline
 //   midway.log       [ string ]  recent sync log lines (newest first, max 20)
-// A real backend would replace the queue flush + statuses with API calls.
+//
+// Shared backend: when data.js carries a `backend` block and the Supabase
+// client library loaded, statuses live in the Supabase `ride_status` table
+// and every phone sees the same board: writes go to the backend, and a
+// realtime subscription applies other phones' changes as they happen.
+// Every change is also written to `status_log` (who / what / when), and
+// the crew Sync Log is rebuilt from that shared history. If the backend
+// is unreachable (or absent), the board falls back to the original
+// per-phone local behavior and offline changes queue until they can sync.
 (function () {
   "use strict";
   var D = window.MIDWAY_DATA;
@@ -67,6 +75,9 @@
   var simOffline = false;
   var crewName = load("midway.crewName", null);
   var nameHint = false;
+  // Last backend timestamp seen per ride — lets the realtime echo of our
+  // own write be recognized and not logged twice.
+  var remoteStamp = {};
 
   function t(key) { return STRINGS[lang][key] || key; }
   function statusLabel(s) { return t("status" + s.charAt(0).toUpperCase() + s.slice(1)); }
@@ -81,13 +92,98 @@
     log = log.slice(0, 20);
     save("midway.log", log);
   }
+  function rideName(id) {
+    for (var i = 0; i < D.rides.length; i++) if (D.rides[i].id === id) return D.rides[i].name;
+    return id;
+  }
 
-  // ---------- status changes + offline queue ----------
+  // ---------- backend (Supabase) ----------
+  var sb = null;
+  if (D.backend && window.supabase && window.supabase.createClient) {
+    try { sb = window.supabase.createClient(D.backend.url, D.backend.key); }
+    catch (e) { sb = null; }
+  }
+  function backendReady() { return !!sb && isOnline(); }
+
+  // One shared write: upsert the ride's current status + append to the
+  // shared history. Resolves true on success, false on any failure.
+  function backendWrite(rideId, status, by, at) {
+    if (!sb) return Promise.resolve(false);
+    return sb.from("ride_status")
+      .upsert({ ride_id: rideId, status: status, updated_by: by, updated_at: at })
+      .then(function (res) {
+        if (res.error) return false;
+        remoteStamp[rideId] = at;
+        return sb.from("status_log")
+          .insert({ ride_id: rideId, status: status, changed_by: by, changed_at: at })
+          .then(function (res2) { return !res2.error; });
+      })
+      .catch(function () { return false; });
+  }
+
   function applyStatus(rideId, status, at) {
     statuses[rideId] = status;
     updatedAt = at;
     save("midway.statuses", statuses);
     save("midway.updatedAt", updatedAt);
+  }
+
+  // Pull the shared board once (on load and on reconnect).
+  function syncFromBackend() {
+    if (!backendReady()) return;
+    sb.from("ride_status").select("ride_id,status,updated_by,updated_at")
+      .then(function (res) {
+        if (res.error || !res.data) return;
+        res.data.forEach(function (row) {
+          if (statuses[row.ride_id] !== undefined || D.rides.some(function (r) { return r.id === row.ride_id; })) {
+            statuses[row.ride_id] = row.status;
+            remoteStamp[row.ride_id] = row.updated_at;
+            if (!updatedAt || row.updated_at > updatedAt) updatedAt = row.updated_at;
+          }
+        });
+        save("midway.statuses", statuses);
+        save("midway.updatedAt", updatedAt);
+        render();
+      })
+      .catch(function () {});
+    // Rebuild the crew log from the shared history so every phone
+    // shows the same "who changed what" list.
+    sb.from("status_log").select("ride_id,status,changed_by,changed_at")
+      .order("changed_at", { ascending: false }).limit(20)
+      .then(function (res) {
+        if (res.error || !res.data || res.data.length === 0) return;
+        log = res.data.map(function (row) {
+          return new Date(row.changed_at).toLocaleTimeString() + " — " +
+            rideName(row.ride_id) + " → " + statusLabel(row.status) +
+            " — " + (row.changed_by || "?") + " (synced)";
+        });
+        save("midway.log", log);
+        render();
+      })
+      .catch(function () {});
+  }
+
+  // Live updates from other phones.
+  function subscribeBackend() {
+    if (!sb) return;
+    sb.channel("ride-status-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "ride_status" }, function (payload) {
+        var row = payload.new;
+        if (!row || !row.ride_id) return;
+        if (remoteStamp[row.ride_id] === row.updated_at) return; // echo of a known write
+        remoteStamp[row.ride_id] = row.updated_at;
+        applyStatus(row.ride_id, row.status, row.updated_at);
+        addLog(rideName(row.ride_id) + " → " + statusLabel(row.status) + " — " + (row.updated_by || "?") + " (synced)");
+        render();
+      })
+      .subscribe();
+  }
+
+  // ---------- status changes + offline queue ----------
+  function queueChange(rideId, status, at, by) {
+    queue.push({ rideId: rideId, status: status, at: at, by: by });
+    save("midway.queue", queue);
+    addLog(rideName(rideId) + " → " + statusLabel(status) + " — " + by + " (queued offline)");
   }
 
   function setStatus(rideId, status) {
@@ -98,38 +194,75 @@
     }
     nameHint = false;
     var at = new Date().toISOString();
-    if (isOnline()) {
+    if (backendReady()) {
+      backendWrite(rideId, status, crewName, at).then(function (ok) {
+        if (ok) {
+          applyStatus(rideId, status, at);
+          addLog(rideName(rideId) + " → " + statusLabel(status) + " — " + crewName + " (synced)");
+        } else {
+          // Backend hiccup while "online": don't lose the change.
+          queueChange(rideId, status, at, crewName);
+        }
+        render();
+      });
+    } else if (isOnline()) {
+      // No backend configured/reachable: original local-only behavior.
       applyStatus(rideId, status, at);
       addLog(rideName(rideId) + " → " + statusLabel(status) + " — " + crewName + " (synced)");
+      render();
     } else {
       // Offline: queue only. The guest board keeps showing the last synced
       // state until the queue flushes on reconnect — like a real fairgrounds
       // dead zone where the office board can't see the change yet.
-      queue.push({ rideId: rideId, status: status, at: at, by: crewName });
-      save("midway.queue", queue);
-      addLog(rideName(rideId) + " → " + statusLabel(status) + " — " + crewName + " (queued offline)");
+      queueChange(rideId, status, at, crewName);
+      render();
     }
-    render();
   }
 
   function flushQueue() {
     if (!isOnline() || queue.length === 0) return;
-    var n = queue.length;
+    if (!sb) {
+      // Local-only mode: queued items simply apply, as before.
+      var items0 = queue.slice();
+      queue = [];
+      items0.forEach(function (item) {
+        applyStatus(item.rideId, item.status, item.at);
+        addLog(rideName(item.rideId) + " → " + statusLabel(item.status) + " — " + (item.by || "?") + " (synced)");
+      });
+      save("midway.queue", queue);
+      addLog("Back online — synced " + items0.length + " queued update" + (items0.length === 1 ? "" : "s") + ".");
+      render();
+      return;
+    }
+    // Backend mode: write each queued change in order; stop at the first
+    // failure and keep the rest queued for the next reconnect.
     var items = queue.slice();
-    queue = [];
-    items.forEach(function (item) {
-      applyStatus(item.rideId, item.status, item.at);
-      addLog(rideName(item.rideId) + " → " + statusLabel(item.status) + " — " + (item.by || "?") + " (synced)");
-    });
-    save("midway.queue", queue);
-    addLog("Back online — synced " + n + " queued update" + (n === 1 ? "" : "s") + ".");
-    render();
+    var done = 0;
+    function next() {
+      if (done >= items.length) {
+        queue = queue.slice(items.length);
+        save("midway.queue", queue);
+        if (done > 0) addLog("Back online — synced " + done + " queued update" + (done === 1 ? "" : "s") + ".");
+        render();
+        return;
+      }
+      var item = items[done];
+      backendWrite(item.rideId, item.status, item.by || "?", item.at).then(function (ok) {
+        if (!ok) { // keep this and the rest queued
+          queue = queue.slice(done);
+          save("midway.queue", queue);
+          render();
+          return;
+        }
+        applyStatus(item.rideId, item.status, item.at);
+        addLog(rideName(item.rideId) + " → " + statusLabel(item.status) + " — " + (item.by || "?") + " (synced)");
+        done++;
+        next();
+      });
+    }
+    next();
   }
 
-  function rideName(id) {
-    for (var i = 0; i < D.rides.length; i++) if (D.rides[i].id === id) return D.rides[i].name;
-    return id;
-  }
   function pendingFor(id) {
     var p = null;
     queue.forEach(function (q) { if (q.rideId === id) p = q.status; });
@@ -232,14 +365,16 @@
   el("viewCrew").addEventListener("click", function () { view = "crew"; render(); });
   el("simOffline").addEventListener("change", function (e) {
     simOffline = e.target.checked;
-    if (isOnline()) flushQueue(); else render();
+    if (isOnline()) { flushQueue(); syncFromBackend(); } else render();
   });
-  window.addEventListener("online", flushQueue);
+  window.addEventListener("online", function () { flushQueue(); syncFromBackend(); });
   window.addEventListener("offline", render);
-  // Guest board "auto-refresh": re-render clock/labels every 30 seconds,
-  // matching the 30-second status refresh in the original build.
+  // Guest board "auto-refresh": re-render clock/labels every 30 seconds.
+  // (Live status changes arrive instantly via the realtime subscription.)
   setInterval(render, 30000);
 
   render();
   flushQueue();
+  syncFromBackend();
+  subscribeBackend();
 })();

@@ -11,7 +11,9 @@ billing, no multi-tenant machinery.
 
 ## Run it
 
-No build step, no dependencies. Either:
+No build step. One runtime dependency — the Supabase JS client, loaded from
+a CDN — powers the shared backend; if it can't load, the board still works
+in per-phone local mode. Either:
 
 - Open `index.html` in any browser (double-click the file), or
 - Serve the folder: `python3 -m http.server` then visit `http://localhost:8000`, or
@@ -38,8 +40,14 @@ No build step, no dependencies. Either:
 - **Offline queue (the core feature)** — with the "Simulate offline" toggle on
   (or a real connection drop), crew changes go into a localStorage-backed
   queue with a visible pending-updates badge; the guest board keeps showing
-  the last synced state. On reconnect the queue applies in order, clears, and
-  writes to the on-screen sync log.
+  the last synced state. On reconnect the queue writes to the shared backend
+  in order, clears, and writes to the on-screen sync log.
+- **Shared live board (added 2026-11-29)** — statuses live in a Supabase
+  project (`midway-now`, Paul Maurer Shows.Org org): a `ride_status` table
+  holds each ride's current status, a `status_log` table keeps the shared
+  who/what/when history the crew Sync Log is built from, and a realtime
+  subscription pushes other phones' changes to every open board within
+  seconds. The crew name picker stamps each change (`updated_by`).
 - **Bilingual EN/ES** — one toggle switches the whole UI (guest and crew);
   the choice persists across reloads.
 
@@ -49,10 +57,13 @@ No build step, no dependencies. Either:
   from the guest board — fine for a prototype demo, **not** for public use.
   The Polsia build had per-event crew access granted by email; that needs a
   backend.
-- **Sync is local-only.** Statuses, the queue, and the log live in the
-  browser's localStorage on one device. Two phones will not see each other's
-  changes until a real backend (API + database) replaces `data.js` and the
-  queue flush in `app.js`.
+- **Backend access is prototype-grade.** The board ships Supabase's
+  publishable (public) key and the tables' row-level policies allow public
+  read/write, so anyone who opens the page can change a status — the same
+  trust level as the no-sign-in crew view. Real crew accounts (Supabase
+  Auth) and locked-down policies are the step that makes this production-
+  safe. If the backend is unreachable, the board falls back to per-phone
+  localStorage, exactly as the original prototype behaved.
 - **No admin/event editing UI.** Event data is edited by hand in `data.js`.
 
 ## Known data gaps (carried over honestly from the source build)
@@ -69,9 +80,9 @@ No build step, no dependencies. Either:
 
 1. Confirm the carousel height requirement and the market's food stands and
    prices; fill in `data.js`.
-2. Turn on GitHub Pages and test the crew flow on two phones at the Seattle
-   Christmas Market (one "offline," one watching the board).
-3. Decide the backend: a small API + database (or Supabase, as in Jerry's
-   other hubs) so crew phones share one live board; restore per-event crew
-   accounts at the same time.
+2. Test the crew flow on two phones at the Seattle Christmas Market (one
+   "offline," one watching the board) — changes should now appear on the
+   other phone live, and offline changes should sync on reconnect.
+3. Add real crew accounts (Supabase Auth) and tighten the database policies
+   before any public use beyond the pilot.
 4. Add the remaining rides for the market once PMS confirms the lineup.

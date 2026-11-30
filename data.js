@@ -14,6 +14,15 @@ window.MIDWAY_DATA = {
   // prototype — the picker just stamps each status change with a name in
   // the sync log). Edit names here.
   crew: ["Jerry", "Daniel", "Ariana"],
+  // Shared backend (Supabase project "midway-now", Paul Maurer Shows.Org).
+  // The publishable key is a public client key, safe to ship in this file;
+  // access is controlled by the database's row-level security policies.
+  // If this block is removed or the backend is unreachable, the board
+  // falls back to per-phone local storage, as the prototype always did.
+  backend: {
+    url: "https://zwtthzlortzibjymubyg.supabase.co",
+    key: "sb_publishable_ECCEGdaH_FP4Swvzhb70aA_V1pQqRub"
+  },
   // status: "open" | "down" | "closed"  (crew can change these in the crew view)
   rides: [
     { id: "carousel", name: "Carousel", heightRequirement: null, status: "open" }
